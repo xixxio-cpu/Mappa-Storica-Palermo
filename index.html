@@ -2421,7 +2421,7 @@ btnBlocco.addEventListener('animationend', () => btnBlocco.classList.remove('scu
   const pall = btn.querySelector('.pall');
   window.aggiornaPubblica = () => {
     const n = pings.length, prima = pall.textContent;
-    pall.textContent = n > 99 ? '99+' : n;
+    pall.textContent = n > 999 ? '999+' : n;
     btn.classList.toggle('con-ping', n > 0);
     btn.setAttribute('aria-label', 'Pubblica ping (' + n + ' salvati)');
     btn.classList.toggle('da-pubblicare', pings.some(p => !p.condiviso) && firma(pulito()) !== leggi(K_FIRMA));
