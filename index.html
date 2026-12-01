@@ -1,6 +1,31 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
+<script>/* passaggio animato tra le due mappe: se arrivo dall'altra, il velo copre subito la pagina */
+try { var pg = JSON.parse(sessionStorage.getItem('passaggio') || 'null'); sessionStorage.removeItem('passaggio');
+      if (pg && Date.now() - pg.t < 8000 && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('in-arrivo'); } catch (_) {}
+</script>
+<style>
+  /* ===== passaggio animato tra le due mappe ===== */
+  #passaggio { position:fixed; inset:0; z-index:100000; display:grid; place-items:center; visibility:hidden; pointer-events:none;
+               background:radial-gradient(ellipse at 50% 42%, #13203d 0, #0b1224 72%); clip-path:circle(0 at 50% 50%); }
+  #passaggio::before { content:''; position:absolute; inset:0; opacity:.5; background-image:radial-gradient(rgba(42,152,169,.22) 1px, transparent 1.4px); background-size:40px 40px; }
+  #passaggio.attivo, html.in-arrivo #passaggio { visibility:visible; pointer-events:auto; }
+  html.in-arrivo #passaggio { clip-path:none; }
+  .pass-box { position:relative; display:flex; flex-direction:column; align-items:center; gap:16px; opacity:0; transform:translateY(16px) scale(.94);
+              transition:opacity .35s ease, transform .55s cubic-bezier(.2,.8,.2,1); }
+  #passaggio.mostra .pass-box, html.in-arrivo .pass-box { opacity:1; transform:none; }
+  #passaggio.esce .pass-box { opacity:0; transform:scale(.9); transition:opacity .28s ease, transform .4s cubic-bezier(.5,0,.75,0); }
+  .pass-ico { width:76px; height:76px; border-radius:18px; background:#2a98a9; display:grid; place-items:center;
+              box-shadow:0 0 0 6px rgba(42,152,169,.16), 0 14px 44px rgba(37,174,181,.35); animation:passPulsa 1.6s ease-in-out infinite; }
+  .pass-ico svg { width:42px; height:42px; overflow:visible; }
+  @keyframes passPulsa { 50% { box-shadow:0 0 0 12px rgba(42,152,169,.06), 0 14px 44px rgba(37,174,181,.45); } }
+  .pass-nome { font-family:Impact, Haettenschweiler, 'Arial Narrow Bold', 'Arial Narrow', sans-serif; font-size:34px; line-height:1; color:#fff; letter-spacing:.03em; text-transform:uppercase; }
+  .pass-barra { width:150px; height:3px; border-radius:3px; background:rgba(255,255,255,.12); overflow:hidden; }
+  .pass-barra i { display:block; width:40%; height:100%; border-radius:3px; background:#25aeb5; animation:passBarra 1s cubic-bezier(.6,0,.4,1) infinite; }
+  @keyframes passBarra { from { transform:translateX(-100%); } to { transform:translateX(250%); } }
+</style>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mappa storica di Palermo</title>
@@ -753,6 +778,8 @@
 </style>
 </head>
 <body>
+<div id="passaggio" aria-hidden="true"><div class="pass-box"><div class="pass-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"><path d="M3.5 6.2l5.3-2 6.4 2 5.3-2v13.6l-5.3 2-6.4-2-5.3 2z"/><path d="M8.8 4.2v13.6M15.2 6.2v13.6"/></svg></div><div class="pass-nome">Mappa storica</div><div class="pass-barra"><i></i></div></div></div>
+
 <div id="map"></div>
 <div id="slider"><div id="track"><div id="thumb"></div></div></div>
 <div id="year">2026</div>
@@ -776,7 +803,7 @@
   <button id="btnTutti" type="button" aria-disabled="true" aria-label="Elimina tutti i ping" title="Elimina tutti i ping"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14"/><path d="M9.5 7V5.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7"/><path d="M6.5 7l.8 11a2 2 0 0 0 2 1.8h5.4a2 2 0 0 0 2-1.8L17.5 7"/><path d="M10.5 11v5M13.5 11v5"/></svg></button>
 </div>
  <button id="btnGps" type="button" aria-pressed="false" aria-label="La mia posizione" data-tip="La mia posizione"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="gps-anello"><circle cx="12" cy="12" r="6.6"/><path d="M12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3"/></g><circle class="gps-centro" cx="12" cy="12" r="2.7"/></svg></button>
-<a id="btnTsne" href="https://xixxio-cpu.github.io/Mappa-Palermo/" target="_blank" rel="noopener" aria-label="Apri la mappa t-SNE in un'altra scheda" data-tip="Mappa t-SNE"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ts-legame" d="M6.3 7.4L17.4 6.2M6.3 7.4L11.6 17.6M17.4 6.2L11.6 17.6"/><circle class="ts-punto" cx="3.6" cy="5.6" r="1.45"/><circle class="ts-punto" cx="7.4" cy="4.4" r="1.45"/><circle class="ts-punto" cx="5" cy="9.4" r="1.45"/><circle class="ts-punto" cx="16.8" cy="3.2" r="1.45"/><circle class="ts-punto" cx="20.4" cy="5.4" r="1.45"/><circle class="ts-punto" cx="17.4" cy="8.6" r="1.45"/><circle class="ts-punto" cx="9.4" cy="19.6" r="1.45"/><circle class="ts-punto" cx="13.4" cy="20.6" r="1.45"/><circle class="ts-punto" cx="12" cy="16" r="1.45"/></svg></a>
+<a id="btnTsne" href="https://xixxio-cpu.github.io/Mappa-Palermo/" aria-label="Vai alla mappa t-SNE" data-tip="Mappa t-SNE"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ts-legame" d="M6.3 7.4L17.4 6.2M6.3 7.4L11.6 17.6M17.4 6.2L11.6 17.6"/><circle class="ts-punto" cx="3.6" cy="5.6" r="1.45"/><circle class="ts-punto" cx="7.4" cy="4.4" r="1.45"/><circle class="ts-punto" cx="5" cy="9.4" r="1.45"/><circle class="ts-punto" cx="16.8" cy="3.2" r="1.45"/><circle class="ts-punto" cx="20.4" cy="5.4" r="1.45"/><circle class="ts-punto" cx="17.4" cy="8.6" r="1.45"/><circle class="ts-punto" cx="9.4" cy="19.6" r="1.45"/><circle class="ts-punto" cx="13.4" cy="20.6" r="1.45"/><circle class="ts-punto" cx="12" cy="16" r="1.45"/></svg></a>
 <div id="banner" hidden>Clicca sulla mappa per scegliere il punto. Esc per annullare.</div>
 
 <div id="ricerca" role="search">
@@ -3567,6 +3594,54 @@ window.addEventListener('keydown', e => {
     tema(!document.body.classList.contains('scuro'), true);
   });
 
+})();
+</script>
+<script>
+/* ===== passaggio animato tra le due mappe =====
+   in uscita: un cerchio parte dal pulsante e copre la pagina, poi si cambia mappa nella stessa scheda;
+   in arrivo: il velo è già lì e si richiude dentro al pulsante che riporta indietro. Ctrl/Cmd-clic apre ancora un'altra scheda. */
+(() => {
+  const ov = document.getElementById('passaggio'), btn = document.getElementById('btnTsne');
+  if (!ov || !btn) return;
+  const ridotto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ico = ov.querySelector('.pass-ico'), nome = ov.querySelector('.pass-nome'), mio = [ico.innerHTML, nome.textContent];
+  const DEST = ["<svg viewBox=\"0 0 24 24\"><path d=\"M6.3 7.4L17.4 6.2M6.3 7.4L11.6 17.6M17.4 6.2L11.6 17.6\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-dasharray=\"1.4 1.9\" opacity=\".7\"/><circle cx=\"3.6\" cy=\"5.6\" r=\"1.45\" fill=\"#fff\"/><circle cx=\"7.4\" cy=\"4.4\" r=\"1.45\" fill=\"#fff\"/><circle cx=\"5\" cy=\"9.4\" r=\"1.45\" fill=\"#fff\"/><circle cx=\"16.8\" cy=\"3.2\" r=\"1.45\" fill=\"#fff\"/><circle cx=\"20.4\" cy=\"5.4\" r=\"1.45\" fill=\"#fff\"/><circle cx=\"17.4\" cy=\"8.6\" r=\"1.45\" fill=\"#fff\"/><circle cx=\"9.4\" cy=\"19.6\" r=\"1.45\" fill=\"#fff\"/><circle cx=\"13.4\" cy=\"20.6\" r=\"1.45\" fill=\"#fff\"/><circle cx=\"12\" cy=\"16\" r=\"1.45\" fill=\"#fff\"/></svg>", "Mappa t-SNE"];
+  const centro = () => { const r = btn.getBoundingClientRect(); return r.width ? { x:r.left + r.width / 2, y:r.top + r.height / 2 } : { x:innerWidth / 2, y:innerHeight / 2 }; };
+  const raggio = c => Math.hypot(Math.max(c.x, innerWidth - c.x), Math.max(c.y, innerHeight - c.y)) + 24;
+  const cerchio = (c, r) => `circle(${r}px at ${c.x}px ${c.y}px)`;
+  let anim = null;
+  btn.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const url = btn.href;
+    try { sessionStorage.setItem('passaggio', JSON.stringify({ t:Date.now() })); } catch (_) {}
+    if (ridotto) { location.href = url; return; }
+    [ico.innerHTML, nome.textContent] = DEST;
+    const c = centro();
+    ov.classList.remove('esce', 'mostra'); ov.classList.add('attivo');
+    if (anim) anim.cancel();
+    anim = ov.animate([{ clipPath:cerchio(c, 0) }, { clipPath:cerchio(c, raggio(c)) }], { duration:700, easing:'cubic-bezier(.7,0,.2,1)', fill:'forwards' });
+    setTimeout(() => ov.classList.add('mostra'), 320);
+    setTimeout(() => { location.href = url; }, 1020);
+  });
+  function rivela() {
+    [ico.innerHTML, nome.textContent] = mio;
+    ov.classList.add('attivo', 'mostra');
+    document.documentElement.classList.remove('in-arrivo');
+    if (ridotto) { ov.classList.remove('attivo', 'mostra'); return; }
+    const c = centro();
+    if (anim) anim.cancel();
+    requestAnimationFrame(() => ov.classList.add('esce'));
+    anim = ov.animate([{ clipPath:cerchio(c, raggio(c)) }, { clipPath:cerchio(c, 0) }], { duration:820, delay:160, easing:'cubic-bezier(.65,0,.2,1)', fill:'forwards' });
+    anim.onfinish = () => { ov.classList.remove('attivo', 'mostra', 'esce'); anim.cancel(); anim = null; };
+  }
+  if (document.documentElement.classList.contains('in-arrivo')) {
+    let fatto = false;
+    const via = () => { if (fatto) return; fatto = true; requestAnimationFrame(() => requestAnimationFrame(rivela)); };
+    if (document.readyState === 'complete') setTimeout(via, 260); else addEventListener('load', () => setTimeout(via, 180));
+    setTimeout(via, 2200);          // se qualcosa tarda a caricare, il velo si apre comunque
+  }
+  addEventListener('pageshow', e => { if (e.persisted && ov.classList.contains('attivo')) rivela(); });   // tasto "indietro"
 })();
 </script>
 </body>
