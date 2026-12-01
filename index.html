@@ -778,12 +778,12 @@ try { var pg = JSON.parse(sessionStorage.getItem('passaggio') || 'null'); sessio
 </style>
 <style>
   /* ===== Pubblica ping: salva i ping sul sito perché li veda chiunque apra la mappa ===== */
-  #btnPubblica { position:absolute; right:76px; bottom:40px; z-index:1000; display:flex; align-items:center; gap:8px; height:var(--zh); box-sizing:border-box;
-                 padding:0 16px 0 13px; margin:0; border:0; border-radius:calc(var(--zh) * 34.09 / 126.08); background:#2a98a9; color:#fff; cursor:pointer;
+  #btnPubblica { position:absolute; right:76px; bottom:40px; z-index:1000; display:grid; place-items:center; width:calc(var(--zh) * 141.07 / 126.08); height:var(--zh); box-sizing:border-box;
+                 padding:0; margin:0; border:0; border-radius:calc(var(--zh) * 34.09 / 126.08); background:#2a98a9; color:#fff; cursor:pointer;
                  font-family:Impact, Haettenschweiler, 'Arial Narrow Bold', 'Arial Narrow', sans-serif; font-size:17px; letter-spacing:.02em; white-space:nowrap;
                  filter:drop-shadow(0 1px 3px rgba(0,0,0,.45)); -webkit-tap-highlight-color:transparent;
                  transition:transform .16s cubic-bezier(.3,.7,.3,1), filter .16s ease, background-color .2s ease; }
-  #btnPubblica svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+  #btnPubblica svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
   #btnPubblica:hover { filter:drop-shadow(0 2px 5px rgba(0,0,0,.5)) brightness(1.14); transform:translateY(-1px); }
   #btnPubblica:active { transform:scale(.95); transition-duration:.06s; }
   #btnPubblica:focus-visible { outline:2px solid #fff; outline-offset:2px; }
@@ -792,7 +792,7 @@ try { var pg = JSON.parse(sessionStorage.getItem('passaggio') || 'null'); sessio
   #btnPubblica.invio { pointer-events:none; }
   #btnPubblica.invio svg { animation:pubSu .9s ease-in-out infinite; }
   @keyframes pubSu { 50% { transform:translateY(-3px); opacity:.55; } }
-  @media (max-width:639px) { #btnPubblica { right:72px; font-size:15px; padding:0 13px 0 11px; } }
+  @media (max-width:639px) { #btnPubblica { right:72px; } }
   #confPubblica .conf-icona { background:#e4f1f3; color:#2a98a9; }
   #confPubblica .conf-avviso b { color:#2a98a9; }
   .pub-chiave { display:block; margin:0 0 6px; text-align:left; font-size:13px; font-weight:700; }
@@ -856,7 +856,7 @@ try { var pg = JSON.parse(sessionStorage.getItem('passaggio') || 'null'); sessio
   <div class="ric-sr" id="ricStato" aria-live="polite"></div>
 </div>
 
-<button id="btnPubblica" type="button" title="Pubblica i ping: li vedrà chiunque apra la mappa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17.5h-.5a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 16.6 8.1 4.5 4.5 0 0 1 17.5 17.5H17"/><path d="M12 20v-8.5M8.8 14.6 12 11.4l3.2 3.2"/></svg>Pubblica ping<span class="pall" aria-hidden="true"></span></button>
+<button id="btnPubblica" type="button" aria-label="Pubblica ping" title="Pubblica i ping: li vedrà chiunque apra la mappa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17.5h-.5a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 16.6 8.1 4.5 4.5 0 0 1 17.5 17.5H17"/><path d="M12 20v-8.5M8.8 14.6 12 11.4l3.2 3.2"/></svg><span class="pall" aria-hidden="true"></span></button>
 <div id="confPubblica" class="conf" hidden role="dialog" aria-modal="true" aria-labelledby="pubTitolo">
   <div class="conf-box">
     <div class="conf-icona"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17.5h-.5a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 16.6 8.1 4.5 4.5 0 0 1 17.5 17.5H17"/><path d="M12 20v-8.5M8.8 14.6 12 11.4l3.2 3.2"/></svg></div>
