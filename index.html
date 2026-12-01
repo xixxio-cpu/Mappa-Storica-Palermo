@@ -787,13 +787,17 @@ try { var pg = JSON.parse(sessionStorage.getItem('passaggio') || 'null'); sessio
   #btnPubblica:hover { filter:drop-shadow(0 2px 5px rgba(0,0,0,.5)) brightness(1.14); transform:translateY(-1px); }
   #btnPubblica:active { transform:scale(.95); transition-duration:.06s; }
   #btnPubblica:focus-visible { outline:2px solid #fff; outline-offset:2px; }
-  #btnPubblica .pall { position:absolute; top:-4px; right:-4px; width:12px; height:12px; border-radius:50%; background:#f2b134; box-shadow:0 0 0 2px #0b1224; transform:scale(0); transition:transform .3s cubic-bezier(.3,1.5,.5,1); }
-  #btnPubblica.da-pubblicare .pall { transform:scale(1); }
+  /* pallino-notifica: quanti ping ci sono salvati */
+  #btnPubblica .pall { position:absolute; top:-7px; right:-7px; min-width:20px; height:20px; padding:0 5px; box-sizing:border-box; border-radius:10px;
+                       background:#e5484d; color:#fff; font:700 11px/20px Arial, sans-serif; text-align:center; box-shadow:0 0 0 2px #0b1224;
+                       transform:scale(0); transition:transform .3s cubic-bezier(.3,1.5,.5,1); pointer-events:none; }
+  #btnPubblica.con-ping .pall { transform:scale(1); }
+  #btnPubblica .pall.salta { animation:pallSalta .45s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes pallSalta { 40% { transform:scale(1.35); } }
   #btnPubblica.invio { pointer-events:none; }
   #btnPubblica.invio svg { animation:pubSu .9s ease-in-out infinite; }
   @keyframes pubSu { 50% { transform:translateY(-3px); opacity:.55; } }
   @media (max-width:639px) { #btnPubblica { right:72px; } }
-  #btnPubblica { display:none !important; }   /* niente pulsante: si pubblica premendo S */
   #confPubblica .conf-icona { background:#e4f1f3; color:#2a98a9; }
   #confPubblica .conf-avviso b { color:#2a98a9; }
   .pub-chiave { display:block; margin:0 0 6px; text-align:left; font-size:13px; font-weight:700; }
@@ -857,7 +861,7 @@ try { var pg = JSON.parse(sessionStorage.getItem('passaggio') || 'null'); sessio
   <div class="ric-sr" id="ricStato" aria-live="polite"></div>
 </div>
 
-<button id="btnPubblica" type="button" aria-label="Pubblica ping" title="Pubblica i ping: li vedrà chiunque apra la mappa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17.5h-.5a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 16.6 8.1 4.5 4.5 0 0 1 17.5 17.5H17"/><path d="M12 20v-8.5M8.8 14.6 12 11.4l3.2 3.2"/></svg><span class="pall" aria-hidden="true"></span></button>
+<button id="btnPubblica" type="button" aria-label="Pubblica ping" title="Pubblica i ping (tasto S): li vedrà chiunque apra la mappa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17.5h-.5a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 16.6 8.1 4.5 4.5 0 0 1 17.5 17.5H17"/><path d="M12 20v-8.5M8.8 14.6 12 11.4l3.2 3.2"/></svg><span class="pall" aria-hidden="true"></span></button>
 <div id="confPubblica" class="conf" hidden role="dialog" aria-modal="true" aria-labelledby="pubTitolo">
   <div class="conf-box">
     <div class="conf-icona"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17.5h-.5a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 16.6 8.1 4.5 4.5 0 0 1 17.5 17.5H17"/><path d="M12 20v-8.5M8.8 14.6 12 11.4l3.2 3.2"/></svg></div>
@@ -2414,7 +2418,15 @@ btnBlocco.addEventListener('animationend', () => btnBlocco.classList.remove('scu
   const pulito = () => pings.map(({ condiviso, ...p }) => p);
   const firma = elenco => { const t = JSON.stringify(elenco); let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return t.length + ':' + (h >>> 0); };
 
-  window.aggiornaPubblica = () => btn.classList.toggle('da-pubblicare', pings.some(p => !p.condiviso) && firma(pulito()) !== leggi(K_FIRMA));
+  const pall = btn.querySelector('.pall');
+  window.aggiornaPubblica = () => {
+    const n = pings.length, prima = pall.textContent;
+    pall.textContent = n > 99 ? '99+' : n;
+    btn.classList.toggle('con-ping', n > 0);
+    btn.setAttribute('aria-label', 'Pubblica ping (' + n + ' salvati)');
+    btn.classList.toggle('da-pubblicare', pings.some(p => !p.condiviso) && firma(pulito()) !== leggi(K_FIRMA));
+    if (prima !== '' && prima !== pall.textContent) { pall.classList.remove('salta'); void pall.offsetWidth; pall.classList.add('salta'); }
+  };
 
   /* --- all'apertura: porta in mappa i ping pubblicati --- */
   fetch(FILE + '?v=' + Date.now(), { cache:'no-store' }).then(r => r.ok ? r.json() : null).then(lista => {
@@ -2453,7 +2465,6 @@ btnBlocco.addEventListener('animationend', () => btnBlocco.classList.remove('scu
     (chiave ? si : campo).focus({ preventScroll:true });
   }
   function chiudi() { dlg.classList.remove('su'); setTimeout(() => { if (!dlg.classList.contains('su')) dlg.hidden = true; }, 240); btn.focus({ preventScroll:true }); }
-  btn.addEventListener('click', apri);
   no.addEventListener('click', chiudi);
   dlg.addEventListener('pointerdown', e => { if (e.target === dlg && !si.disabled) chiudi(); });
   dlg.addEventListener('keydown', e => { if (e.key === 'Escape' && !si.disabled) { e.stopPropagation(); chiudi(); } if (e.key === 'Enter' && e.target === campo) si.click(); });
@@ -2525,6 +2536,7 @@ btnBlocco.addEventListener('animationend', () => btnBlocco.classList.remove('scu
     const chiave = leggi(K_CHIAVE);
     if (chiave) pubblica(chiave, false); else apri();
   }, true);
+  btn.addEventListener('click', () => { if (inCorso) return; const chiave = leggi(K_CHIAVE); if (chiave) pubblica(chiave, false); else apri(); });
 })();
 window.aggiornaControlli();
 
