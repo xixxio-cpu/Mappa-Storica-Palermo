@@ -776,6 +776,45 @@ try { var pg = JSON.parse(sessionStorage.getItem('passaggio') || 'null'); sessio
   body.scuro .leaflet-control-attribution a { color:#5fd0d8; }
   #slider, #track, #year, .ric-campo, .ric-lista, #nav, #info, .conf-box { transition-property:background-color, color, box-shadow, transform, opacity, width, top; }
 </style>
+<style>
+  /* ===== Pubblica ping: salva i ping sul sito perché li veda chiunque apra la mappa ===== */
+  #btnPubblica { position:absolute; right:76px; bottom:40px; z-index:1000; display:flex; align-items:center; gap:8px; height:var(--zh); box-sizing:border-box;
+                 padding:0 16px 0 13px; margin:0; border:0; border-radius:calc(var(--zh) * 34.09 / 126.08); background:#2a98a9; color:#fff; cursor:pointer;
+                 font-family:Impact, Haettenschweiler, 'Arial Narrow Bold', 'Arial Narrow', sans-serif; font-size:17px; letter-spacing:.02em; white-space:nowrap;
+                 filter:drop-shadow(0 1px 3px rgba(0,0,0,.45)); -webkit-tap-highlight-color:transparent;
+                 transition:transform .16s cubic-bezier(.3,.7,.3,1), filter .16s ease, background-color .2s ease; }
+  #btnPubblica svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+  #btnPubblica:hover { filter:drop-shadow(0 2px 5px rgba(0,0,0,.5)) brightness(1.14); transform:translateY(-1px); }
+  #btnPubblica:active { transform:scale(.95); transition-duration:.06s; }
+  #btnPubblica:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  #btnPubblica .pall { position:absolute; top:-4px; right:-4px; width:12px; height:12px; border-radius:50%; background:#f2b134; box-shadow:0 0 0 2px #0b1224; transform:scale(0); transition:transform .3s cubic-bezier(.3,1.5,.5,1); }
+  #btnPubblica.da-pubblicare .pall { transform:scale(1); }
+  #btnPubblica.invio { pointer-events:none; }
+  #btnPubblica.invio svg { animation:pubSu .9s ease-in-out infinite; }
+  @keyframes pubSu { 50% { transform:translateY(-3px); opacity:.55; } }
+  @media (max-width:639px) { #btnPubblica { right:72px; font-size:15px; padding:0 13px 0 11px; } }
+  #confPubblica .conf-icona { background:#e4f1f3; color:#2a98a9; }
+  #confPubblica .conf-avviso b { color:#2a98a9; }
+  .pub-chiave { display:block; margin:0 0 6px; text-align:left; font-size:13px; font-weight:700; }
+  .pub-chiave input { display:block; width:100%; box-sizing:border-box; margin-top:6px; padding:10px 12px; border:1.5px solid #c9dcdf; border-radius:10px;
+                      font:14px Arial, sans-serif; color:#14262b; background:#fff; }
+  .pub-chiave input:focus { outline:none; border-color:#2a98a9; box-shadow:0 0 0 3px rgba(42,152,169,.2); }
+  .pub-aiuto { margin:0 0 14px; text-align:left; font-size:12px; line-height:1.45; color:#6a7c80; }
+  .pub-aiuto summary { cursor:pointer; color:#2a98a9; font-weight:700; }
+  .pub-aiuto ol { margin:8px 0 0; padding-left:18px; }
+  .pub-aiuto a, .pub-link { color:#2a98a9; }
+  .pub-link { background:none; border:0; padding:0; font:12px Arial, sans-serif; text-decoration:underline; cursor:pointer; }
+  .pub-altro { display:flex; justify-content:center; gap:16px; margin:12px 0 0; }
+  .pub-errore { margin:0 0 12px; padding:8px 10px; border-radius:9px; background:#fbeceb; color:#a33a31; font-size:13px; text-align:left; }
+  #pubNo { background:#e9f1f2; color:#14262b; }
+  #pubNo:hover { background:#dbe9eb; }
+  #pubSi { background:#2a98a9; color:#fff; }
+  #pubSi:hover { background:#23818f; }
+  #pubSi:disabled { opacity:.6; cursor:default; }
+  body.scuro .pub-chiave input { background:#0d1820; color:var(--testo); border-color:rgba(37,174,181,.35); }
+  body.scuro .pub-aiuto { color:var(--tenue); }
+  @media (prefers-reduced-motion:reduce) { #btnPubblica, #btnPubblica .pall { transition-duration:.01s !important; } #btnPubblica.invio svg { animation:none; } }
+</style>
 </head>
 <body>
 <div id="passaggio" aria-hidden="true"><div class="pass-box"><div class="pass-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"><path d="M3.5 6.2l5.3-2 6.4 2 5.3-2v13.6l-5.3 2-6.4-2-5.3 2z"/><path d="M8.8 4.2v13.6M15.2 6.2v13.6"/></svg></div><div class="pass-nome">Mappa storica</div><div class="pass-barra"><i></i></div></div></div>
@@ -817,6 +856,29 @@ try { var pg = JSON.parse(sessionStorage.getItem('passaggio') || 'null'); sessio
   <div class="ric-sr" id="ricStato" aria-live="polite"></div>
 </div>
 
+<button id="btnPubblica" type="button" title="Pubblica i ping: li vedrà chiunque apra la mappa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17.5h-.5a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 16.6 8.1 4.5 4.5 0 0 1 17.5 17.5H17"/><path d="M12 20v-8.5M8.8 14.6 12 11.4l3.2 3.2"/></svg>Pubblica ping<span class="pall" aria-hidden="true"></span></button>
+<div id="confPubblica" class="conf" hidden role="dialog" aria-modal="true" aria-labelledby="pubTitolo">
+  <div class="conf-box">
+    <div class="conf-icona"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17.5h-.5a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 16.6 8.1 4.5 4.5 0 0 1 17.5 17.5H17"/><path d="M12 20v-8.5M8.8 14.6 12 11.4l3.2 3.2"/></svg></div>
+    <h3 id="pubTitolo">Pubblica i ping</h3>
+    <p class="conf-avviso" id="pubTesto"></p>
+    <div id="pubChiaveBox">
+      <label class="pub-chiave">Chiave GitHub<input id="pubChiave" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+      <details class="pub-aiuto"><summary>Come la creo? (una volta sola)</summary>
+        <ol>
+          <li>Apri <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → nuova chiave</a>.</li>
+          <li>Nome a piacere, scadenza a piacere.</li>
+          <li><b>Repository access</b>: "Only select repositories" → <b>Mappa-Storica-Palermo</b>.</li>
+          <li><b>Permissions → Contents</b>: "Read and write".</li>
+          <li>Crea la chiave, copiala e incollala qui. Resta salvata solo in questo browser.</li>
+        </ol>
+      </details>
+    </div>
+    <p class="pub-errore" id="pubErrore" hidden></p>
+    <div class="conf-azioni"><button type="button" id="pubNo">Annulla</button><button type="button" id="pubSi">Pubblica</button></div>
+    <div class="pub-altro"><button type="button" class="pub-link" id="pubScarica">Scarica il file</button><button type="button" class="pub-link" id="pubDimentica" hidden>Cambia chiave</button></div>
+  </div>
+</div>
 <div id="confElimina" class="conf" hidden role="alertdialog" aria-modal="true" aria-labelledby="confTitolo" aria-describedby="confTesto">
   <div class="conf-box">
     <div class="conf-icona"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14"/><path d="M9.5 7V5.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7"/><path d="M6.5 7l.8 11a2 2 0 0 0 2 1.8h5.4a2 2 0 0 0 2-1.8L17.5 7"/><path d="M10.5 11v5M13.5 11v5"/></svg></div>
@@ -1502,6 +1564,7 @@ try { pings = JSON.parse(localStorage.getItem(CHIAVE) || '[]'); } catch (e) { pi
 
 function salvaTutto() {
   if (window.aggiornaControlli) window.aggiornaControlli();
+  if (window.aggiornaPubblica) window.aggiornaPubblica();
   try { localStorage.setItem(CHIAVE, JSON.stringify(pings)); return true; }
   catch (e) { alert('Memoria del browser piena: il ping resta visibile ma non verrà salvato. Prova con meno immagini.'); return false; }
 }
@@ -2333,6 +2396,117 @@ confNo.addEventListener('click', () => chiudiConferma(true));
 confSi.addEventListener('click', () => { chiudiConferma(false); eliminaTutti(); });
 confEl.addEventListener('pointerdown', e => { if (e.target === confEl) chiudiConferma(true); });
 btnBlocco.addEventListener('animationend', () => btnBlocco.classList.remove('scuoti'));
+
+/* ============================================================
+   PUBBLICA PING
+   I ping di chi pubblica finiscono nel file pings.json del sito (GitHub):
+   chiunque apra la mappa li carica da lì. Ogni browser tiene anche i propri ping (localStorage).
+   I ping arrivati dal sito sono marcati "condiviso": si aggiornano o spariscono quando cambia il file.
+   ============================================================ */
+(() => {
+  const REPO = 'xixxio-cpu/Mappa-Storica-Palermo', FILE = 'pings.json', RAMO = 'main';
+  const K_CHIAVE = 'ping-palermo-chiave-github', K_VISTI = 'ping-palermo-condivisi-visti', K_FIRMA = 'ping-palermo-firma-pubblicata';
+  const btn = sM('btnPubblica'), dlg = sM('confPubblica'), testo = sM('pubTesto'), campo = sM('pubChiave'), box = sM('pubChiaveBox');
+  const err = sM('pubErrore'), si = sM('pubSi'), no = sM('pubNo'), scarica = sM('pubScarica'), dimentica = sM('pubDimentica');
+  const leggi = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+  const scrivi = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (_) {} };
+  const pulito = () => pings.map(({ condiviso, ...p }) => p);
+  const firma = elenco => { const t = JSON.stringify(elenco); let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return t.length + ':' + (h >>> 0); };
+
+  window.aggiornaPubblica = () => btn.classList.toggle('da-pubblicare', pings.some(p => !p.condiviso) && firma(pulito()) !== leggi(K_FIRMA));
+
+  /* --- all'apertura: porta in mappa i ping pubblicati --- */
+  fetch(FILE + '?v=' + Date.now(), { cache:'no-store' }).then(r => r.ok ? r.json() : null).then(lista => {
+    if (!Array.isArray(lista)) { window.aggiornaPubblica(); return; }
+    const pub = new Map(lista.filter(p => p && p.id != null && isFinite(p.lat) && isFinite(p.lng)).map(p => [p.id, p]));
+    let visti; try { visti = new Set(JSON.parse(leggi(K_VISTI) || '[]')); } catch (_) { visti = new Set(); }
+    const locali = new Set(pings.map(p => p.id));
+    let cambiato = false;
+    const nuovo = [];
+    for (const p of pings) {
+      if (!p.condiviso) { nuovo.push(p); continue; }
+      const q = pub.get(p.id);
+      if (!q) { cambiato = true; continue; }                                   // tolto dal sito
+      const agg = Object.assign({ periodo:'2026', immagini:[] }, q, { condiviso:true });
+      if (JSON.stringify(agg) !== JSON.stringify(p)) cambiato = true;
+      nuovo.push(agg);
+    }
+    for (const [id, q] of pub) {
+      if (locali.has(id) || visti.has(id)) continue;                          // già qui, o eliminato apposta da chi guarda
+      nuovo.push(Object.assign({ periodo:'2026', immagini:[] }, q, { condiviso:true })); cambiato = true;
+    }
+    scrivi(K_VISTI, JSON.stringify([...new Set([...visti, ...pub.keys()])]));
+    if (cambiato) rifaiPing(nuovo); else window.aggiornaPubblica();
+  }).catch(() => window.aggiornaPubblica());
+
+  /* --- finestra --- */
+  function errore(t) { err.textContent = t; err.hidden = !t; }
+  function apri() {
+    const mie = pings.length, chiave = leggi(K_CHIAVE);
+    testo.innerHTML = mie
+      ? `Salvo sul sito <b>${mie === 1 ? '1 ping' : mie + ' ping'}</b>: chi apre la mappa li vedrà dopo circa un minuto. Quelli che hai tolto spariranno anche per gli altri.`
+      : 'Non ci sono ping: pubblicando, la mappa sul sito resterà <b>senza ping</b>.';
+    box.hidden = !!chiave; dimentica.hidden = !chiave; errore('');
+    si.disabled = false; si.textContent = 'Pubblica';
+    dlg.hidden = false; void dlg.offsetWidth; dlg.classList.add('su');
+    (chiave ? si : campo).focus({ preventScroll:true });
+  }
+  function chiudi() { dlg.classList.remove('su'); setTimeout(() => { if (!dlg.classList.contains('su')) dlg.hidden = true; }, 240); btn.focus({ preventScroll:true }); }
+  btn.addEventListener('click', apri);
+  no.addEventListener('click', chiudi);
+  dlg.addEventListener('pointerdown', e => { if (e.target === dlg && !si.disabled) chiudi(); });
+  dlg.addEventListener('keydown', e => { if (e.key === 'Escape' && !si.disabled) { e.stopPropagation(); chiudi(); } if (e.key === 'Enter' && e.target === campo) si.click(); });
+  dimentica.addEventListener('click', () => { scrivi(K_CHIAVE, null); box.hidden = false; dimentica.hidden = true; campo.value = ''; campo.focus(); });
+  scarica.addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(pulito())], { type:'application/json' }));
+    a.download = FILE; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  });
+
+  /* --- invio a GitHub --- */
+  function base64(t) {
+    const b = new TextEncoder().encode(t); let s = '';
+    for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  async function invia(chiave, elenco) {
+    const url = `https://api.github.com/repos/${REPO}/contents/${FILE}`;
+    const H = { Authorization:'Bearer ' + chiave, Accept:'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28' };
+    const corpo = base64(JSON.stringify(elenco, null, 1));
+    for (let prova = 0; prova < 2; prova++) {
+      let sha;
+      const g = await fetch(url + '?ref=' + RAMO + '&t=' + Date.now(), { headers:H, cache:'no-store' });
+      if (g.ok) sha = (await g.json()).sha; else if (g.status !== 404) return g.status;
+      const p = await fetch(url, { method:'PUT', headers:H, body:JSON.stringify({
+        message:`Ping pubblicati dalla mappa (${elenco.length})`, content:corpo, branch:RAMO, ...(sha ? { sha } : {}) }) });
+      if (p.ok) return 0;
+      if (p.status !== 409 && p.status !== 422) return p.status;           // 409/422: il file è cambiato nel frattempo, riprovo
+    }
+    return 409;
+  }
+  si.addEventListener('click', async () => {
+    const chiave = (leggi(K_CHIAVE) || campo.value).trim();
+    if (!chiave) { errore('Incolla la chiave GitHub (le istruzioni sono qui sotto).'); campo.focus(); return; }
+    errore(''); si.disabled = true; si.textContent = 'Pubblico…'; btn.classList.add('invio');
+    const elenco = pulito();
+    let stato;
+    try { stato = await invia(chiave, elenco); } catch (_) { stato = -1; }
+    btn.classList.remove('invio'); si.disabled = false; si.textContent = 'Pubblica';
+    if (stato === 0) {
+      scrivi(K_CHIAVE, chiave); scrivi(K_FIRMA, firma(elenco));
+      scrivi(K_VISTI, JSON.stringify(elenco.map(p => p.id)));
+      pings.forEach(p => { delete p.condiviso; });                             // ora sono "tuoi": non li riscrive il file
+      salvaTutto(); chiudi();
+      mostraToast(elenco.length === 1 ? 'Pubblicato 1 ping: online tra circa un minuto' : 'Pubblicati ' + elenco.length + ' ping: online tra circa un minuto');
+      return;
+    }
+    if (stato === 401) { scrivi(K_CHIAVE, null); box.hidden = false; dimentica.hidden = true; errore('La chiave non è valida o è scaduta: creane una nuova.'); }
+    else if (stato === 403 || stato === 404) { scrivi(K_CHIAVE, null); box.hidden = false; dimentica.hidden = true; errore('La chiave non ha il permesso di scrivere su Mappa-Storica-Palermo: controlla "Contents: Read and write".'); }
+    else if (stato === 413) errore('I ping sono troppo pesanti per essere pubblicati: prova con meno immagini.');
+    else if (stato === -1) errore('Nessuna connessione con GitHub: riprova tra poco.');
+    else errore('GitHub ha rifiutato la pubblicazione (errore ' + stato + '). Riprova tra poco.');
+  });
+})();
 window.aggiornaControlli();
 
 /* --- tastiera: Esc chiude la conferma, ⌘Z / Ctrl+Z annulla l'ultima operazione --- */
