@@ -793,7 +793,7 @@ try { var pg = JSON.parse(sessionStorage.getItem('passaggio') || 'null'); sessio
   #btnPubblica.invio svg { animation:pubSu .9s ease-in-out infinite; }
   @keyframes pubSu { 50% { transform:translateY(-3px); opacity:.55; } }
   @media (max-width:639px) { #btnPubblica { right:72px; } }
-  #btnPubblica { display:none !important; }   /* niente pulsante: si pubblica con Cmd+P / Ctrl+P */
+  #btnPubblica { display:none !important; }   /* niente pulsante: si pubblica premendo S */
   #confPubblica .conf-icona { background:#e4f1f3; color:#2a98a9; }
   #confPubblica .conf-avviso b { color:#2a98a9; }
   .pub-chiave { display:block; margin:0 0 6px; text-align:left; font-size:13px; font-weight:700; }
@@ -2515,9 +2515,11 @@ btnBlocco.addEventListener('animationend', () => btnBlocco.classList.remove('scu
     if (!chiave) { errore('Incolla la chiave GitHub (le istruzioni sono qui sotto).'); campo.focus(); return; }
     pubblica(chiave, true);
   });
-  // Cmd+P (Mac) o Ctrl+P: pubblica subito i ping al posto della stampa; la prima volta chiede la chiave
+  // tasto S: pubblica subito i ping (non mentre si scrive in un campo); la prima volta chiede la chiave
   addEventListener('keydown', e => {
-    if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'p') return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.key.toLowerCase() !== 's') return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     e.preventDefault(); e.stopPropagation();
     if (!dlg.hidden || inCorso) return;
     const chiave = leggi(K_CHIAVE);
