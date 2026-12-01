@@ -793,6 +793,7 @@ try { var pg = JSON.parse(sessionStorage.getItem('passaggio') || 'null'); sessio
   #btnPubblica.invio svg { animation:pubSu .9s ease-in-out infinite; }
   @keyframes pubSu { 50% { transform:translateY(-3px); opacity:.55; } }
   @media (max-width:639px) { #btnPubblica { right:72px; } }
+  #btnPubblica { display:none !important; }   /* niente pulsante: si pubblica con Cmd+P / Ctrl+P */
   #confPubblica .conf-icona { background:#e4f1f3; color:#2a98a9; }
   #confPubblica .conf-avviso b { color:#2a98a9; }
   .pub-chiave { display:block; margin:0 0 6px; text-align:left; font-size:13px; font-weight:700; }
@@ -2484,28 +2485,44 @@ btnBlocco.addEventListener('animationend', () => btnBlocco.classList.remove('scu
     }
     return 409;
   }
-  si.addEventListener('click', async () => {
-    const chiave = (leggi(K_CHIAVE) || campo.value).trim();
-    if (!chiave) { errore('Incolla la chiave GitHub (le istruzioni sono qui sotto).'); campo.focus(); return; }
-    errore(''); si.disabled = true; si.textContent = 'Pubblico…'; btn.classList.add('invio');
+  let inCorso = false;
+  async function pubblica(chiave, daFinestra) {
+    if (inCorso) return;
+    inCorso = true; errore(''); si.disabled = true; si.textContent = 'Pubblico…'; btn.classList.add('invio');
+    if (!daFinestra) mostraToast('Pubblico i ping…');
     const elenco = pulito();
     let stato;
     try { stato = await invia(chiave, elenco); } catch (_) { stato = -1; }
-    btn.classList.remove('invio'); si.disabled = false; si.textContent = 'Pubblica';
+    inCorso = false; btn.classList.remove('invio'); si.disabled = false; si.textContent = 'Pubblica';
     if (stato === 0) {
       scrivi(K_CHIAVE, chiave); scrivi(K_FIRMA, firma(elenco));
       scrivi(K_VISTI, JSON.stringify(elenco.map(p => p.id)));
       pings.forEach(p => { delete p.condiviso; });                             // ora sono "tuoi": non li riscrive il file
-      salvaTutto(); chiudi();
+      salvaTutto(); if (!dlg.hidden) chiudi();
       mostraToast(elenco.length === 1 ? 'Pubblicato 1 ping: online tra circa un minuto' : 'Pubblicati ' + elenco.length + ' ping: online tra circa un minuto');
       return;
     }
+    nascondiToast();
+    if (dlg.hidden) apri();
     if (stato === 401) { scrivi(K_CHIAVE, null); box.hidden = false; dimentica.hidden = true; errore('La chiave non è valida o è scaduta: creane una nuova.'); }
     else if (stato === 403 || stato === 404) { scrivi(K_CHIAVE, null); box.hidden = false; dimentica.hidden = true; errore('La chiave non ha il permesso di scrivere su Mappa-Storica-Palermo: controlla "Contents: Read and write".'); }
     else if (stato === 413) errore('I ping sono troppo pesanti per essere pubblicati: prova con meno immagini.');
     else if (stato === -1) errore('Nessuna connessione con GitHub: riprova tra poco.');
     else errore('GitHub ha rifiutato la pubblicazione (errore ' + stato + '). Riprova tra poco.');
+  }
+  si.addEventListener('click', () => {
+    const chiave = (leggi(K_CHIAVE) || campo.value).trim();
+    if (!chiave) { errore('Incolla la chiave GitHub (le istruzioni sono qui sotto).'); campo.focus(); return; }
+    pubblica(chiave, true);
   });
+  // Cmd+P (Mac) o Ctrl+P: pubblica subito i ping al posto della stampa; la prima volta chiede la chiave
+  addEventListener('keydown', e => {
+    if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'p') return;
+    e.preventDefault(); e.stopPropagation();
+    if (!dlg.hidden || inCorso) return;
+    const chiave = leggi(K_CHIAVE);
+    if (chiave) pubblica(chiave, false); else apri();
+  }, true);
 })();
 window.aggiornaControlli();
 
