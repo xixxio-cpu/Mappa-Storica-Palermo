@@ -2484,11 +2484,21 @@ btnBlocco.addEventListener('animationend', () => btnBlocco.classList.remove('scu
   async function invia(chiave, elenco) {
     const url = `https://api.github.com/repos/${REPO}/contents/${FILE}`;
     const H = { Authorization:'Bearer ' + chiave, Accept:'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28' };
-    const corpo = base64(JSON.stringify(elenco, null, 1));
+    let visti; try { visti = new Set(JSON.parse(leggi(K_VISTI) || '[]')); } catch (_) { visti = new Set(); }
+    const base = elenco.slice();
     for (let prova = 0; prova < 2; prova++) {
       let sha;
       const g = await fetch(url + '?ref=' + RAMO + '&t=' + Date.now(), { headers:H, cache:'no-store' });
       if (g.ok) sha = (await g.json()).sha; else if (g.status !== 404) return g.status;
+      // i ping sul sito che questo browser non ha mai visto (aggiunti da altri nel frattempo) non vanno persi
+      elenco.length = 0; elenco.push(...base);
+      if (sha) try {
+        const r = await fetch(url + '?ref=' + RAMO + '&t=' + Date.now(), { headers:{ ...H, Accept:'application/vnd.github.raw' }, cache:'no-store' });
+        const remoti = r.ok ? await r.json() : [];
+        const qui = new Set(base.map(p => p.id));
+        if (Array.isArray(remoti)) for (const q of remoti) if (q && q.id != null && !qui.has(q.id) && !visti.has(q.id)) elenco.push(q);
+      } catch (_) {}
+      const corpo = base64(JSON.stringify(elenco, null, 1));
       const p = await fetch(url, { method:'PUT', headers:H, body:JSON.stringify({
         message:`Ping pubblicati dalla mappa (${elenco.length})`, content:corpo, branch:RAMO, ...(sha ? { sha } : {}) }) });
       if (p.ok) return 0;
@@ -2506,6 +2516,8 @@ btnBlocco.addEventListener('animationend', () => btnBlocco.classList.remove('scu
     try { stato = await invia(chiave, elenco); } catch (_) { stato = -1; }
     inCorso = false; btn.classList.remove('invio'); si.disabled = false; si.textContent = 'Pubblica';
     if (stato === 0) {
+      const qui = new Set(pings.map(p => p.id));
+      for (const q of elenco) if (!qui.has(q.id)) { const n = Object.assign({ periodo:'2026', immagini:[] }, q); pings.push(n); aggiungiMarker(n); }
       scrivi(K_CHIAVE, chiave); scrivi(K_FIRMA, firma(elenco));
       scrivi(K_VISTI, JSON.stringify(elenco.map(p => p.id)));
       pings.forEach(p => { delete p.condiviso; });                             // ora sono "tuoi": non li riscrive il file
