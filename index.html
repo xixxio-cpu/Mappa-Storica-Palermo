@@ -2410,13 +2410,31 @@ btnBlocco.addEventListener('animationend', () => btnBlocco.classList.remove('scu
    ============================================================ */
 (() => {
   const REPO = 'xixxio-cpu/Mappa-Storica-Palermo', FILE = 'pings.json', RAMO = 'main';
-  const K_CHIAVE = 'ping-palermo-chiave-github', K_VISTI = 'ping-palermo-condivisi-visti', K_FIRMA = 'ping-palermo-firma-pubblicata';
+  const K_CHIAVE = 'ping-palermo-chiave-github', K_VISTI = 'ping-palermo-condivisi-visti', K_FIRMA = 'ping-palermo-firma-pubblicata', K_BASE = 'ping-palermo-base';
   const btn = sM('btnPubblica'), dlg = sM('confPubblica'), testo = sM('pubTesto'), campo = sM('pubChiave'), box = sM('pubChiaveBox');
   const err = sM('pubErrore'), si = sM('pubSi'), no = sM('pubNo'), scarica = sM('pubScarica'), dimentica = sM('pubDimentica');
   const leggi = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
   const scrivi = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (_) {} };
   const pulito = () => pings.map(({ condiviso, ...p }) => p);
   const firma = elenco => { const t = JSON.stringify(elenco); let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return t.length + ':' + (h >>> 0); };
+
+  // "base": impronta di ogni ping com'era sul sito all'ultimo allineamento.
+  // Serve a capire chi ha cambiato cosa: se qui un ping è come la base, vale la versione del sito; se l'hai modificato tu, vale la tua.
+  const impronta = p => { const { condiviso, ...q } = p; return firma(q); };
+  const leggiBase = () => { try { return JSON.parse(leggi(K_BASE) || 'null'); } catch (_) { return null; } };
+  const salvaBase = elenco => scrivi(K_BASE, JSON.stringify(Object.fromEntries(elenco.map(p => [p.id, impronta(p)]))));
+  const delDatabase = id => /^edi-/.test(id);                 // ping del database immagini (foglio Excel): comandano quelli del sito
+  function unisci(locali, sito, base, visti) {
+    const S = new Map(sito.map(p => [p.id, p])), out = [];
+    for (const p of locali) {
+      const q = S.get(p.id), b = base && base[p.id];
+      const intatto = b ? impronta(p) === b : (p.condiviso || delDatabase(p.id));
+      if (q) { out.push(intatto ? Object.assign({ periodo:'2026', immagini:[] }, q, p.condiviso ? { condiviso:true } : {}) : p); S.delete(p.id); }
+      else if (!intatto) out.push(p);                          // nuovo o modificato qui: resta
+    }
+    for (const [id, q] of S) if (!(base && base[id]) && !visti.has(id)) out.push(Object.assign({ periodo:'2026', immagini:[] }, q, { condiviso:true }));
+    return out;
+  }
 
   const pall = btn.querySelector('.pall');
   window.aggiornaPubblica = () => {
@@ -2431,25 +2449,12 @@ btnBlocco.addEventListener('animationend', () => btnBlocco.classList.remove('scu
   /* --- all'apertura: porta in mappa i ping pubblicati --- */
   fetch(FILE + '?v=' + Date.now(), { cache:'no-store' }).then(r => r.ok ? r.json() : null).then(lista => {
     if (!Array.isArray(lista)) { window.aggiornaPubblica(); return; }
-    const pub = new Map(lista.filter(p => p && p.id != null && isFinite(p.lat) && isFinite(p.lng)).map(p => [p.id, p]));
+    const sito = lista.filter(p => p && p.id != null && isFinite(p.lat) && isFinite(p.lng));
     let visti; try { visti = new Set(JSON.parse(leggi(K_VISTI) || '[]')); } catch (_) { visti = new Set(); }
-    const locali = new Set(pings.map(p => p.id));
-    let cambiato = false;
-    const nuovo = [];
-    for (const p of pings) {
-      if (!p.condiviso) { nuovo.push(p); continue; }
-      const q = pub.get(p.id);
-      if (!q) { cambiato = true; continue; }                                   // tolto dal sito
-      const agg = Object.assign({ periodo:'2026', immagini:[] }, q, { condiviso:true });
-      if (JSON.stringify(agg) !== JSON.stringify(p)) cambiato = true;
-      nuovo.push(agg);
-    }
-    for (const [id, q] of pub) {
-      if (locali.has(id) || visti.has(id)) continue;                          // già qui, o eliminato apposta da chi guarda
-      nuovo.push(Object.assign({ periodo:'2026', immagini:[] }, q, { condiviso:true })); cambiato = true;
-    }
-    scrivi(K_VISTI, JSON.stringify([...new Set([...visti, ...pub.keys()])]));
-    if (cambiato) rifaiPing(nuovo); else window.aggiornaPubblica();
+    const nuovo = unisci(pings, sito, leggiBase(), visti);
+    scrivi(K_VISTI, JSON.stringify([...new Set([...visti, ...sito.map(p => p.id)])]));
+    salvaBase(sito);
+    if (JSON.stringify(nuovo) !== JSON.stringify(pings)) rifaiPing(nuovo); else window.aggiornaPubblica();
   }).catch(() => window.aggiornaPubblica());
 
   /* --- finestra --- */
@@ -2494,9 +2499,8 @@ btnBlocco.addEventListener('animationend', () => btnBlocco.classList.remove('scu
       elenco.length = 0; elenco.push(...base);
       if (sha) try {
         const r = await fetch(url + '?ref=' + RAMO + '&t=' + Date.now(), { headers:{ ...H, Accept:'application/vnd.github.raw' }, cache:'no-store' });
-        const remoti = r.ok ? await r.json() : [];
-        const qui = new Set(base.map(p => p.id));
-        if (Array.isArray(remoti)) for (const q of remoti) if (q && q.id != null && !qui.has(q.id) && !visti.has(q.id)) elenco.push(q);
+        const remoti = r.ok ? await r.json() : null;
+        if (Array.isArray(remoti)) { const u = unisci(base, remoti.filter(q => q && q.id != null), leggiBase(), visti).map(({ condiviso, ...p }) => p); elenco.length = 0; elenco.push(...u); }
       } catch (_) {}
       const corpo = base64(JSON.stringify(elenco, null, 1));
       const p = await fetch(url, { method:'PUT', headers:H, body:JSON.stringify({
@@ -2516,9 +2520,8 @@ btnBlocco.addEventListener('animationend', () => btnBlocco.classList.remove('scu
     try { stato = await invia(chiave, elenco); } catch (_) { stato = -1; }
     inCorso = false; btn.classList.remove('invio'); si.disabled = false; si.textContent = 'Pubblica';
     if (stato === 0) {
-      const qui = new Set(pings.map(p => p.id));
-      for (const q of elenco) if (!qui.has(q.id)) { const n = Object.assign({ periodo:'2026', immagini:[] }, q); pings.push(n); aggiungiMarker(n); }
-      scrivi(K_CHIAVE, chiave); scrivi(K_FIRMA, firma(elenco));
+      scrivi(K_CHIAVE, chiave); salvaBase(elenco);
+      if (JSON.stringify(elenco) !== JSON.stringify(pulito())) rifaiPing(elenco.map(p => Object.assign({ periodo:'2026', immagini:[] }, p))); scrivi(K_FIRMA, firma(elenco));
       scrivi(K_VISTI, JSON.stringify(elenco.map(p => p.id)));
       pings.forEach(p => { delete p.condiviso; });                             // ora sono "tuoi": non li riscrive il file
       salvaTutto(); if (!dlg.hidden) chiudi();
