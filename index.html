@@ -1682,7 +1682,6 @@ window.aggiornaPing = () => { raggruppa(); sincronizzaScheda(); };
    Da lontano i ping vicini si sovrapporrebbero: al loro posto compare un solo ping più grande, nello stile dell'epoca,
    con il numero di ping che raccoglie. Un clic vola dolcemente fino allo zoom in cui si vedono tutti separati.
    Allo zoom massimo i ping ancora sovrapposti (stesse coordinate) si aprono a ventaglio attorno al loro punto. */
-const R_GRUPPO = 34;                  // px: due ping più vicini di così vengono raccolti
 const gruppiLayer = L.layerGroup().addTo(map), gambe = L.layerGroup().addTo(map);
 function iconaGruppo(look, img, n) {
   const per = PINS[look + '_p'] ? look : '2026', dp = PINS[per + '_p'];
@@ -1694,25 +1693,38 @@ function iconaGruppo(look, img, n) {
     '<div class="gr-onda" style="left:' + (hx - hr) + 'px;top:' + (hy - hr) + 'px;width:' + (2 * hr) + 'px;height:' + (2 * hr) + 'px"></div></div>';
   return L.divIcon({ className:'ping-icona ping-gruppo', html, iconSize:[0, 0], iconAnchor:[0, 0] });
 }
+function diametri() {          // diametro della testa di un ping normale e di uno di gruppo (px)
+  const dp = PINS[String(EPOCHE[idx].anno) + '_p'] || PINS['2026_p'], d = 2 * dp.head[2] * scalaPing(dp, SCALA);
+  return { uno:d, gruppo:d * 1.32 };
+}
 function raggruppa() {
   gruppiLayer.clearLayers(); gambe.clearLayers();
-  const z = map.getZoom(), alMassimo = z >= map.getMaxZoom();
+  const z = map.getZoom(), alMassimo = z >= map.getMaxZoom(), D = diametri();
   const vis = pings.filter(p => visibile(p) && marker.has(p.id));
   const pos = new Map(vis.map(p => [p.id, map.project([p.lat, p.lng], z)]));
-  const libero = new Set(vis.map(p => p.id)), gruppi = [];
-  for (const p of vis) {                                  // raccolta "golosa": ogni ping libero prende con sé i vicini liberi
-    if (!libero.has(p.id) || p.id === schId) continue;
-    const a = pos.get(p.id), g = [p]; libero.delete(p.id);
-    for (const q of vis) if (libero.has(q.id) && q.id !== schId && a.distanceTo(pos.get(q.id)) < R_GRUPPO) { g.push(q); libero.delete(q.id); }
-    if (g.length > 1) gruppi.push(g);
+  // raccolta per fusione: finché due elementi (ping o gruppi) si toccano, diventano un unico gruppo al loro baricentro
+  let el = vis.map(p => ({ g:[p], x:pos.get(p.id).x, y:pos.get(p.id).y, fisso:p.id === schId }));
+  const diam = e => e.g.length > 1 ? D.gruppo : D.uno;
+  for (;;) {
+    let best = null, bv = 1;
+    for (let i = 0; i < el.length; i++) for (let j = i + 1; j < el.length; j++) {
+      const a = el[i], c = el[j]; if (a.fisso || c.fisso) continue;
+      const v = Math.hypot(a.x - c.x, a.y - c.y) / ((diam(a) + diam(c)) / 2 * .82);
+      if (v < bv) { bv = v; best = [i, j]; }
+    }
+    if (!best) break;
+    const [i, j] = best, a = el[i], c = el[j], n = a.g.length + c.g.length;
+    el[i] = { g:a.g.concat(c.g), x:(a.x * a.g.length + c.x * c.g.length) / n, y:(a.y * a.g.length + c.y * c.g.length) / n };
+    el.splice(j, 1);
   }
+  const gruppi = el.filter(e => e.g.length > 1).map(e => e.g);
   nelGruppo.clear();
   // ogni ping torna alla sua posizione vera (il ventaglio lo sposta solo per la vista)
   vis.forEach(p => { const m = marker.get(p.id); if (m._spostato) { m.setLatLng([p.lat, p.lng]); m._spostato = false; } });
   for (const g of gruppi) {
     if (alMassimo) {                                       // ventaglio: i ping si dispongono in cerchio attorno al punto
       const c = g.reduce((s, p) => s.add(pos.get(p.id)), L.point(0, 0)).divideBy(g.length);
-      const rr = Math.max(R_GRUPPO, g.length * 9);
+      const rr = Math.max(D.uno * .9, g.length * D.uno * .95 / (2 * Math.PI));
       g.forEach((p, i) => {
         const ang = -Math.PI / 2 + i / g.length * Math.PI * 2, dove = map.unproject(c.add(L.point(Math.cos(ang) * rr, Math.sin(ang) * rr)), z);
         const m = marker.get(p.id); m.setLatLng(dove); m._spostato = true;
@@ -1740,7 +1752,7 @@ function apriGruppo(g, gm) {
     const d = map.project([g[i].lat, g[i].lng], z0).distanceTo(map.project([g[j].lat, g[j].lng], z0));
     if (d > .5) dmin = Math.min(dmin, d);
   }
-  let zt = dmin === Infinity ? zMax : Math.ceil(z0 + Math.log2((R_GRUPPO * 1.25) / dmin));
+  let zt = dmin === Infinity ? zMax : Math.ceil(z0 + Math.log2((diametri().uno * .9) / dmin));
   const b = L.latLngBounds(g.map(p => [p.lat, p.lng]));
   zt = Math.min(zMax, Math.max(z0 + 1, zt));
   const el = gm.getElement(); if (el) el.classList.add('apre');
