@@ -1705,7 +1705,7 @@ function raggruppa() {
   // raccolta per fusione: finché due elementi (ping o gruppi) si toccano, diventano un unico gruppo al loro baricentro
   let el = vis.map(p => ({ g:[p], x:pos.get(p.id).x, y:pos.get(p.id).y, fisso:p.id === schId }));
   const diam = e => e.g.length > 1 ? D.gruppo : D.uno;
-  for (;;) {
+  for (;!alMassimo;) {
     let best = null, bv = 1;
     for (let i = 0; i < el.length; i++) for (let j = i + 1; j < el.length; j++) {
       const a = el[i], c = el[j]; if (a.fisso || c.fisso) continue;
@@ -1721,17 +1721,27 @@ function raggruppa() {
   nelGruppo.clear();
   // ogni ping torna alla sua posizione vera (il ventaglio lo sposta solo per la vista)
   vis.forEach(p => { const m = marker.get(p.id); if (m._spostato) { m.setLatLng([p.lat, p.lng]); m._spostato = false; } });
-  for (const g of gruppi) {
-    if (alMassimo) {                                       // ventaglio: i ping si dispongono in cerchio attorno al punto
-      const c = g.reduce((s, p) => s.add(pos.get(p.id)), L.point(0, 0)).divideBy(g.length);
-      const rr = Math.max(D.uno * .9, D.uno * 1.02 / (2 * Math.sin(Math.PI / g.length)));
-      g.forEach((p, i) => {
-        const ang = -Math.PI / 2 + i / g.length * Math.PI * 2, dove = map.unproject(c.add(L.point(Math.cos(ang) * rr, Math.sin(ang) * rr)), z);
-        const m = marker.get(p.id); m.setLatLng(dove); m._spostato = true;
-        L.polyline([[p.lat, p.lng], dove], { color:'#7fe3ea', weight:1.5, opacity:.85, dashArray:'3 4', interactive:false }).addTo(gambe);
-      });
-      continue;
+  if (alMassimo) {
+    // allo zoom massimo niente gruppi: i ping che si toccano si allontanano a vicenda quanto basta, legati da un filo al loro punto vero
+    const P = vis.map(p => { const q = pos.get(p.id); return { p, x0:q.x, y0:q.y, x:q.x, y:q.y }; }), min = D.uno * 1.02;
+    for (let it = 0; it < 120; it++) {
+      let mosso = false;
+      for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
+        const a = P[i], c = P[j]; let dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy);
+        if (d >= min) continue;
+        if (d < .01) { const ang = (i * 2.399 + j) % (Math.PI * 2); dx = Math.cos(ang); dy = Math.sin(ang); d = 1; } else { dx /= d; dy /= d; }
+        const k = (min - d) / 2 + .2; a.x -= dx * k; a.y -= dy * k; c.x += dx * k; c.y += dy * k; mosso = true;
+      }
+      if (!mosso) break;
     }
+    for (const e of P) if (Math.hypot(e.x - e.x0, e.y - e.y0) > 3) {
+      const dove = map.unproject(L.point(e.x, e.y), z), m = marker.get(e.p.id);
+      m.setLatLng(dove); m._spostato = true;
+      L.polyline([[e.p.lat, e.p.lng], dove], { color:'#7fe3ea', weight:1.5, opacity:.85, dashArray:'3 4', interactive:false }).addTo(gambe);
+    }
+  }
+  for (const g of gruppi) {
+    if (alMassimo) continue;
     g.forEach(p => nelGruppo.add(p.id));
     const lat = g.reduce((s, p) => s + p.lat, 0) / g.length, lng = g.reduce((s, p) => s + p.lng, 0) / g.length;
     const primo = g.find(p => p.immagini && p.immagini[0]) || g[0];
