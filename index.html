@@ -1724,7 +1724,7 @@ function raggruppa() {
   for (const g of gruppi) {
     if (alMassimo) {                                       // ventaglio: i ping si dispongono in cerchio attorno al punto
       const c = g.reduce((s, p) => s.add(pos.get(p.id)), L.point(0, 0)).divideBy(g.length);
-      const rr = Math.max(D.uno * .9, g.length * D.uno * .95 / (2 * Math.PI));
+      const rr = Math.max(D.uno * .9, D.uno * 1.02 / (2 * Math.sin(Math.PI / g.length)));
       g.forEach((p, i) => {
         const ang = -Math.PI / 2 + i / g.length * Math.PI * 2, dove = map.unproject(c.add(L.point(Math.cos(ang) * rr, Math.sin(ang) * rr)), z);
         const m = marker.get(p.id); m.setLatLng(dove); m._spostato = true;
@@ -1754,7 +1754,9 @@ function apriGruppo(g, gm) {
   }
   let zt = dmin === Infinity ? zMax : Math.ceil(z0 + Math.log2((diametri().uno * .9) / dmin));
   const b = L.latLngBounds(g.map(p => [p.lat, p.lng]));
-  zt = Math.min(zMax, Math.max(z0 + 1, zt));
+  // non oltre lo zoom in cui il gruppo sta tutto nello schermo: se serve, i gruppi più piccoli che restano si aprono con un altro clic
+  const zFit = map.getBoundsZoom(b, false, L.point(120, 200));
+  zt = Math.min(zMax, Math.max(z0 + 1, Math.min(zt, zFit)));
   const el = gm.getElement(); if (el) el.classList.add('apre');
   map.flyTo(b.getCenter(), zt, { duration:Math.min(1.6, .7 + (zt - z0) * .14), easeLinearity:.15 });
 }
