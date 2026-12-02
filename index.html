@@ -2504,7 +2504,7 @@ btnBlocco.addEventListener('animationend', () => btnBlocco.classList.remove('scu
    ============================================================ */
 (() => {
   const REPO = 'xixxio-cpu/Mappa-Storica-Palermo', FILE = 'pings.json', RAMO = 'main';
-  const K_CHIAVE = 'ping-palermo-chiave-github', K_VISTI = 'ping-palermo-condivisi-visti', K_FIRMA = 'ping-palermo-firma-pubblicata', K_BASE = 'ping-palermo-base';
+  const K_CHIAVE = 'ping-palermo-chiave-github', K_VISTI = 'ping-palermo-condivisi-visti', K_FIRMA = 'ping-palermo-firma-pubblicata', K_BASE = 'ping-palermo-base-2';   // -2: le impronte vecchie (dipendenti dall'ordine dei campi) vengono ignorate
   const btn = sM('btnPubblica'), dlg = sM('confPubblica'), testo = sM('pubTesto'), campo = sM('pubChiave'), box = sM('pubChiaveBox');
   const err = sM('pubErrore'), si = sM('pubSi'), no = sM('pubNo'), scarica = sM('pubScarica'), dimentica = sM('pubDimentica');
   const leggi = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
@@ -2514,7 +2514,8 @@ btnBlocco.addEventListener('animationend', () => btnBlocco.classList.remove('scu
 
   // "base": impronta di ogni ping com'era sul sito all'ultimo allineamento.
   // Serve a capire chi ha cambiato cosa: se qui un ping è come la base, vale la versione del sito; se l'hai modificato tu, vale la tua.
-  const impronta = p => { const { condiviso, ...q } = p; return firma(q); };
+  // l'impronta non dipende dall'ordine dei campi (un ping letto dal sito e uno salvato qui hanno i campi in ordine diverso)
+  const impronta = p => { const { condiviso, ...q } = p; return firma(Object.keys(q).sort().map(k => [k, q[k]])); };
   const leggiBase = () => { try { return JSON.parse(leggi(K_BASE) || 'null'); } catch (_) { return null; } };
   const salvaBase = elenco => scrivi(K_BASE, JSON.stringify(Object.fromEntries(elenco.map(p => [p.id, impronta(p)]))));
   const delDatabase = id => /^edi-/.test(id);                 // ping del database immagini (foglio Excel): comandano quelli del sito
