@@ -73,6 +73,20 @@ try { var pg = JSON.parse(sessionStorage.getItem('passaggio') || 'null'); sessio
 
   .ping-icona { background:none; border:0; overflow:visible; }
   .ping-icona:hover { z-index:10000 !important; }
+  /* ping di gruppo: più grande, con il numero dei ping raccolti */
+  .ping-gruppo .pn { animation:grEntra .45s cubic-bezier(.2,1.4,.4,1) both; }
+  .ping-gruppo .gr-num { position:absolute; display:grid; place-items:center; border-radius:50%; background:rgba(11,18,36,.58); color:#fff;
+                         font-family:Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif; line-height:1; letter-spacing:.02em; pointer-events:auto; cursor:pointer;
+                         text-shadow:0 1px 3px rgba(0,0,0,.6); transition:background-color .2s ease; }
+  .ping-gruppo:hover .gr-num { background:rgba(42,152,169,.72); }
+  .ping-gruppo .gr-onda { position:absolute; border-radius:50%; border:2px solid rgba(255,255,255,.85); pointer-events:none; animation:grOnda 2.2s ease-out infinite; }
+  .ping-gruppo .pn-p { transition:transform .3s cubic-bezier(.3,.7,.3,1); }
+  .ping-gruppo:hover .pn-p, .ping-gruppo:hover .gr-num { transform:scale(1.08); }
+  .ping-gruppo.apre .pn { animation:grApre .55s cubic-bezier(.4,0,.2,1) forwards; }
+  @keyframes grEntra { from { opacity:0; transform:scale(.4); } }
+  @keyframes grOnda { from { transform:scale(1); opacity:.9; } to { transform:scale(1.9); opacity:0; } }
+  @keyframes grApre { to { opacity:0; transform:scale(1.6); } }
+  @media (prefers-reduced-motion:reduce) { .ping-gruppo .pn, .ping-gruppo .gr-onda, .ping-gruppo.apre .pn { animation:none; } }
   .pn { position:relative; width:0; height:0; }
   .pn svg { position:absolute; display:block; overflow:visible; pointer-events:none;
             transition:transform .34s cubic-bezier(.2,.8,.2,1), opacity .26s ease; }
@@ -778,7 +792,7 @@ try { var pg = JSON.parse(sessionStorage.getItem('passaggio') || 'null'); sessio
 </style>
 <style>
   /* ===== Pubblica ping: salva i ping sul sito perché li veda chiunque apra la mappa ===== */
-  #btnPubblica { position:absolute; right:186px; bottom:40px; z-index:1000; display:grid; place-items:center; width:calc(var(--zh) * 141.07 / 126.08); height:var(--zh); box-sizing:border-box;
+  #btnPubblica { position:absolute; top:10px; left:calc(110px + var(--zh) * 349.56 / 126.08 + 12px + var(--zh) * 292.94 / 126.08 + 12px); z-index:1000; display:grid; place-items:center; width:calc(var(--zh) * 141.07 / 126.08); height:var(--zh); box-sizing:border-box;
                  padding:0; margin:0; border:0; border-radius:calc(var(--zh) * 34.09 / 126.08); background:#2a98a9; color:#fff; cursor:pointer;
                  font-family:Impact, Haettenschweiler, 'Arial Narrow Bold', 'Arial Narrow', sans-serif; font-size:17px; letter-spacing:.02em; white-space:nowrap;
                  filter:drop-shadow(0 1px 3px rgba(0,0,0,.45)); -webkit-tap-highlight-color:transparent;
@@ -797,7 +811,7 @@ try { var pg = JSON.parse(sessionStorage.getItem('passaggio') || 'null'); sessio
   #btnPubblica.invio { pointer-events:none; }
   #btnPubblica.invio svg { animation:pubSu .9s ease-in-out infinite; }
   @keyframes pubSu { 50% { transform:translateY(-3px); opacity:.55; } }
-  @media (max-width:639px) { #btnPubblica { right:182px; } }
+  @media (max-width:639px) { #btnPubblica { top:58px; left:calc(10px + var(--zh) * 349.56 / 126.08 + 12px + var(--zh) * 292.94 / 126.08 + 12px); } }
   #confPubblica .conf-icona { background:#e4f1f3; color:#2a98a9; }
   #confPubblica .conf-avviso b { color:#2a98a9; }
   .pub-chiave { display:block; margin:0 0 6px; text-align:left; font-size:13px; font-weight:700; }
@@ -1570,6 +1584,7 @@ try { pings = JSON.parse(localStorage.getItem(CHIAVE) || '[]'); } catch (e) { pi
 function salvaTutto() {
   if (window.aggiornaControlli) window.aggiornaControlli();
   if (window.aggiornaPubblica) window.aggiornaPubblica();
+  if (window.raggruppaPing) window.raggruppaPing();
   try { localStorage.setItem(CHIAVE, JSON.stringify(pings)); return true; }
   catch (e) { alert('Memoria del browser piena: il ping resta visibile ma non verrà salvato. Prova con meno immagini.'); return false; }
 }
@@ -1624,6 +1639,7 @@ function creaIcona(periodo, img) {
 }
 
 /* --- marker --- */
+const nelGruppo = new Set();        // ping nascosti perché raccolti in un ping di gruppo
 // Visibilità per epoca: un ping normale compare solo nella sua epoca, "tutte" in tutte e tre.
 // Esiste un solo marker per ping: cambiando epoca viene tolto o rimesso sulla mappa, mai duplicato.
 function aspetto(p) { return p.periodo === 'tutte' ? String(EPOCHE[idx].anno) : p.periodo; }   // disegno da usare (un ping universale prende quello dell'epoca attiva)
@@ -1631,7 +1647,7 @@ function etichettaPeriodo(p) { return p.periodo === 'tutte' ? 'Tutte le epoche' 
 function visibile(p) { return p.periodo === 'tutte' || p.periodo === String(EPOCHE[idx].anno); }
 function applicaVisibilita(p) {
   const m = marker.get(p.id); if (!m) return;
-  if (visibile(p)) {
+  if (visibile(p) && !nelGruppo.has(p.id)) {
     const look = aspetto(p);
     if (m._look !== look) { m.setIcon(creaIcona(look, p.immagini[0])); m._look = look; }
     if (!map.hasLayer(m)) m.addTo(map);
@@ -1660,7 +1676,83 @@ function eliminaPing(id) {
 }
 pings.forEach(p => { if (!p.periodo) p.periodo = '2026'; if (!p.immagini) p.immagini = []; });
 pings.forEach(aggiungiMarker);
-window.aggiornaPing = () => { pings.forEach(applicaVisibilita); sincronizzaScheda(); };
+window.aggiornaPing = () => { raggruppa(); sincronizzaScheda(); };
+
+/* --- ping di gruppo ---
+   Da lontano i ping vicini si sovrapporrebbero: al loro posto compare un solo ping più grande, nello stile dell'epoca,
+   con il numero di ping che raccoglie. Un clic vola dolcemente fino allo zoom in cui si vedono tutti separati.
+   Allo zoom massimo i ping ancora sovrapposti (stesse coordinate) si aprono a ventaglio attorno al loro punto. */
+const R_GRUPPO = 34;                  // px: due ping più vicini di così vengono raccolti
+const gruppiLayer = L.layerGroup().addTo(map), gambe = L.layerGroup().addTo(map);
+function iconaGruppo(look, img, n) {
+  const per = PINS[look + '_p'] ? look : '2026', dp = PINS[per + '_p'];
+  const s = scalaPing(dp, SCALA) * 1.32, [cx, cy, r] = dp.head;
+  const hx = (cx - dp.ax) * s, hy = (cy - dp.ay) * s, hr = r * s;
+  const testo = n > 99 ? '99+' : String(n);
+  const html = '<div class="pn gr">' + elementoPing(dp, s, img, 'pn-p') +
+    '<div class="gr-num" style="left:' + (hx - hr) + 'px;top:' + (hy - hr) + 'px;width:' + (2 * hr) + 'px;height:' + (2 * hr) + 'px;font-size:' + Math.round(hr * (testo.length > 2 ? .72 : .95)) + 'px">' + testo + '</div>' +
+    '<div class="gr-onda" style="left:' + (hx - hr) + 'px;top:' + (hy - hr) + 'px;width:' + (2 * hr) + 'px;height:' + (2 * hr) + 'px"></div></div>';
+  return L.divIcon({ className:'ping-icona ping-gruppo', html, iconSize:[0, 0], iconAnchor:[0, 0] });
+}
+function raggruppa() {
+  gruppiLayer.clearLayers(); gambe.clearLayers();
+  const z = map.getZoom(), alMassimo = z >= map.getMaxZoom();
+  const vis = pings.filter(p => visibile(p) && marker.has(p.id));
+  const pos = new Map(vis.map(p => [p.id, map.project([p.lat, p.lng], z)]));
+  const libero = new Set(vis.map(p => p.id)), gruppi = [];
+  for (const p of vis) {                                  // raccolta "golosa": ogni ping libero prende con sé i vicini liberi
+    if (!libero.has(p.id) || p.id === schId) continue;
+    const a = pos.get(p.id), g = [p]; libero.delete(p.id);
+    for (const q of vis) if (libero.has(q.id) && q.id !== schId && a.distanceTo(pos.get(q.id)) < R_GRUPPO) { g.push(q); libero.delete(q.id); }
+    if (g.length > 1) gruppi.push(g);
+  }
+  nelGruppo.clear();
+  // ogni ping torna alla sua posizione vera (il ventaglio lo sposta solo per la vista)
+  vis.forEach(p => { const m = marker.get(p.id); if (m._spostato) { m.setLatLng([p.lat, p.lng]); m._spostato = false; } });
+  for (const g of gruppi) {
+    if (alMassimo) {                                       // ventaglio: i ping si dispongono in cerchio attorno al punto
+      const c = g.reduce((s, p) => s.add(pos.get(p.id)), L.point(0, 0)).divideBy(g.length);
+      const rr = Math.max(R_GRUPPO, g.length * 9);
+      g.forEach((p, i) => {
+        const ang = -Math.PI / 2 + i / g.length * Math.PI * 2, dove = map.unproject(c.add(L.point(Math.cos(ang) * rr, Math.sin(ang) * rr)), z);
+        const m = marker.get(p.id); m.setLatLng(dove); m._spostato = true;
+        L.polyline([[p.lat, p.lng], dove], { color:'#7fe3ea', weight:1.5, opacity:.85, dashArray:'3 4', interactive:false }).addTo(gambe);
+      });
+      continue;
+    }
+    g.forEach(p => nelGruppo.add(p.id));
+    const lat = g.reduce((s, p) => s + p.lat, 0) / g.length, lng = g.reduce((s, p) => s + p.lng, 0) / g.length;
+    const primo = g.find(p => p.immagini && p.immagini[0]) || g[0];
+    const gm = L.marker([lat, lng], { icon:iconaGruppo(aspetto(g[0]), primo.immagini && primo.immagini[0], g.length), title:g.length + ' ping in questa zona', zIndexOffset:500 });
+    gm.on('click', () => apriGruppo(g, gm));
+    gm.addTo(gruppiLayer);
+  }
+  vis.forEach(applicaVisibilita);
+  pings.forEach(p => { if (!visibile(p)) applicaVisibilita(p); });
+  if (schId) segnaMarker(schId, true);
+}
+function apriGruppo(g, gm) {
+  if (inScelta || !pannello.hidden) return;
+  const z0 = map.getZoom(), zMax = map.getMaxZoom();
+  // distanza minima tra due ping del gruppo (a zoom z0): ogni livello di zoom la raddoppia
+  let dmin = Infinity;
+  for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
+    const d = map.project([g[i].lat, g[i].lng], z0).distanceTo(map.project([g[j].lat, g[j].lng], z0));
+    if (d > .5) dmin = Math.min(dmin, d);
+  }
+  let zt = dmin === Infinity ? zMax : Math.ceil(z0 + Math.log2((R_GRUPPO * 1.25) / dmin));
+  const b = L.latLngBounds(g.map(p => [p.lat, p.lng]));
+  zt = Math.min(zMax, Math.max(z0 + 1, zt));
+  const el = gm.getElement(); if (el) el.classList.add('apre');
+  map.flyTo(b.getCenter(), zt, { duration:Math.min(1.6, .7 + (zt - z0) * .14), easeLinearity:.15 });
+}
+let attesaGruppi = 0;
+window.raggruppaPing = subito => {
+  if (subito) { cancelAnimationFrame(attesaGruppi); attesaGruppi = 0; raggruppa(); return; }
+  if (!attesaGruppi) attesaGruppi = requestAnimationFrame(() => { attesaGruppi = 0; raggruppa(); });
+};
+map.on('zoomend', () => raggruppa());
+setTimeout(raggruppa, 0);          // dopo che tutto lo script è stato letto
 
 /* --- anteprima del punto mentre scrivi le coordinate --- */
 function leggiNumero(s) { return parseFloat(String(s).trim().replace(',', '.')); }
@@ -2000,6 +2092,7 @@ function apriScheda(id, senzaSpostare) {
   const p = pings.find(x => x.id === id); if (!p) return;
   if (schId && schId !== id) segnaMarker(schId, false);
   schId = id;
+  if (nelGruppo.has(id) && window.raggruppaPing) window.raggruppaPing(true);   // il ping scelto esce dal suo gruppo
   segnaMarker(id, true);
   schRiempi(p);
   schMisure();
@@ -2021,6 +2114,7 @@ function chiudiScheda() {
   if (schStato === 'chiusa') return;
   const id = schId; schId = null;
   if (id) segnaMarker(id, false);
+  if (window.raggruppaPing) window.raggruppaPing();
   schVai('chiusa');
 }
 function sincronizzaScheda() {          // chiamata a ogni cambio di epoca
