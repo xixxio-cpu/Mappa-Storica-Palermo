@@ -1709,7 +1709,7 @@ function raggruppa() {
     let best = null, bv = 1;
     for (let i = 0; i < el.length; i++) for (let j = i + 1; j < el.length; j++) {
       const a = el[i], c = el[j]; if (a.fisso || c.fisso) continue;
-      const v = Math.hypot(a.x - c.x, a.y - c.y) / ((diam(a) + diam(c)) / 2 * .82);
+      const v = Math.hypot(a.x - c.x, a.y - c.y) / ((diam(a) + diam(c)) / 2 * .92);
       if (v < bv) { bv = v; best = [i, j]; }
     }
     if (!best) break;
